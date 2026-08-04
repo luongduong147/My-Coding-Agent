@@ -16,22 +16,20 @@ from typing import List, Dict, Optional
 from openai import OpenAI
 
 
-# ─── 2-tier intent classification (deterministic, keyword-based) ───
+# ─── 2-tier intent classification (deterministic, from catalog) ───
 
-def classify_user_goal(user_chat: str, keywords: Optional[Dict[str, List[str]]] = None) -> str:
-    """Classify what the user ultimately wants.
+def classify_user_goal(user_chat: str, goal_keywords: Optional[Dict[str, List[str]]] = None) -> str:
+    """Classify what the user ultimately wants, using keyword map from catalog.
     
-    Args:
-        user_chat: the user's message text
-        keywords: optional override dict mapping goal_name -> list of keyword patterns.
-                  Default covers common PRD/chat agent patterns.
+    Override goal_keywords in tool_catalog.json to customize per project.
+    Default: minimal generic keywords for GENERATE/EDIT/QUERY/CONFIRM.
     """
     t = (user_chat or "").lower()
-    kw = keywords or {
-        "COMPOSE":  ["soạn", "viết", "tạo", "sinh", "generate", "create", "build", "đăng ký", "chuyển tiền"],
-        "EDIT":     ["sửa", "edit", "điều chỉnh", "cập nhật", "thay đổi", "xóa", "thêm mục"],
-        "QUERY":    ["tra cứu", "có tính năng nào", "tìm", "search", "đã có", "tri thức", "hỏi", "liệt kê", "cho biết"],
-        "CONFIRM":  ["✓", "ok", "chốt", "đồng ý", "xác nhận", "[select]", "được", "tiếp tục", "tiến hành"],
+    kw = goal_keywords or {
+        "GENERATE": ["viết", "soạn", "tạo", "sinh", "generate", "create", "draft", "write"],
+        "EDIT":     ["sửa", "edit", "điều chỉnh", "cập nhật", "modify", "update"],
+        "QUERY":    ["tra cứu", "tìm", "search", "hỏi", "có gì", "liệt kê", "cho biết", "find", "look up", "list"],
+        "CONFIRM":  ["✓", "ok", "chốt", "đồng ý", "xác nhận", "[select]", "tiếp tục", "được rồi", "confirm"],
     }
     for goal, patterns in kw.items():
         for p in patterns:
@@ -40,30 +38,30 @@ def classify_user_goal(user_chat: str, keywords: Optional[Dict[str, List[str]]] 
     return "OTHER"
 
 
-def classify_current_action(tools_called: List[str], compose_tools: Optional[List[str]] = None,
-                            edit_tools: Optional[List[str]] = None,
-                            clarify_tools: Optional[List[str]] = None) -> str:
-    """Classify what the agent is actually doing at this turn.
+def classify_current_action(tools_called: List[str],
+                            action_tool_map: Optional[Dict[str, List[str]]] = None) -> str:
+    """Classify what the agent is doing, using tool-name prefix map from catalog.
     
-    Args:
-        tools_called: list of tool names actually called
-        compose_tools: tool names that generate content (default: ['compose', 'generate'])
-        edit_tools: tool names that edit content (default: ['edit', 'update', 'delete'])
-        clarify_tools: tool names that interrupt/ask user (default: ['ask_user', 'ask', 'clarify'])
+    action_tool_map should have keys: generate, edit, clarify.
+    Each maps to a list of tool name prefixes/substrings.
+    Any tool NOT matching these is treated as SEARCH.
     """
     if not tools_called:
         return "IDLE"
-    ct = compose_tools or ["compose", "generate"]
-    et = edit_tools or ["edit", "update", "delete"]
-    at = clarify_tools or ["ask_user", "ask", "clarify"]
+    atm = action_tool_map or {
+        "generate": ["generate", "compose", "create", "draft", "write"],
+        "edit":     ["edit", "update", "modify", "delete", "remove"],
+        "clarify":  ["ask_user", "ask", "clarify", "confirm", "question"],
+    }
     for t in tools_called:
-        if any(c in t.lower() for c in ct):
-            return "COMPOSE"
-        if any(c in t.lower() for c in et):
+        tl = t.lower()
+        if any(c in tl for c in atm.get("generate", [])):
+            return "GENERATE"
+        if any(c in tl for c in atm.get("edit", [])):
             return "EDIT"
-        if any(c in t.lower() for c in at):
+        if any(c in tl for c in atm.get("clarify", [])):
             return "CLARIFY"
-    return "SEARCH"  # default: any tool that's not compose/edit/clarify is search
+    return "SEARCH"
 
 
 # ─── LLM semantic validation ───
@@ -111,10 +109,10 @@ TOOL CATALOG:
 Evaluation criteria:
 1. Is each tool call PURPOSEFUL — does it serve the user's request, given the tool's described capability?
 2. Does the sequence PROGRESS logically, or is it LOOPING without adding value?
-   (Calling the same search tool 3 times with DIFFERENT queries is OK; 6+ times with same intent is a loop)
-3. Are there SKIPPED steps? If the user clearly wants content generated and the agent has enough context, did it call the composition tool?
-4. If the agent asked the user (interrupt tool) without a genuine need, or asked about something the user already confirmed, that's over-clarification → FAIL.
-5. If the agent called IRRELEVANT tools, that's a FAIL.
+   (Parallel calls to the same tool with DIFFERENT inputs is NOT a loop — it's parallel exploration.)
+3. Are there SKIPPED steps? If the user wants content generated and the agent has enough context, did it call the generation tool?
+4. Irrelevant tools or over-clarification → FAIL.
+5. Calling search/retrieval tools when the user just wants to chat (greeting) → FAIL.
 
 Output ONLY a JSON object:
 {{"pass": true/false, "reason": "brief explanation (1-2 sentences) in the user's language"}}
@@ -179,6 +177,8 @@ def main():
     catalog = json.load(open(args.catalog))
     data = json.load(open(args.data))
     catalog_text = build_tool_catalog_text(catalog)
+    goal_keywords = catalog.get("goal_keywords", {})
+    action_tool_map = catalog.get("action_tool_map", {})
 
     client = OpenAI(
         api_key=args.api_key or os.environ.get("OPENAI_API_KEY", "sk-xxx"),
@@ -199,8 +199,8 @@ def main():
             continue
 
         tools_called = [e["tool"] for e in turn.get("events", []) if e["type"] == "tool_use"]
-        user_goal = classify_user_goal(turn.get("user_chat", ""))
-        current_action = classify_current_action(tools_called)
+        user_goal = classify_user_goal(turn.get("user_chat", ""), goal_keywords)
+        current_action = classify_current_action(tools_called, action_tool_map)
 
         # Run N samples
         samples = []

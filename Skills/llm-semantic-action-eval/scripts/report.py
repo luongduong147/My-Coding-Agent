@@ -29,7 +29,7 @@ def main():
     lines.append("")
     lines.append("| User Goal | Turns | LLM Pass | Rate |")
     lines.append("|---|---|---|---|")
-    for goal in ["COMPOSE", "EDIT", "QUERY", "CONFIRM", "OTHER"]:
+    for goal in ["GENERATE", "EDIT", "QUERY", "CONFIRM", "OTHER"]:
         sub = [r for r in results if r.get("user_goal") == goal or r.get("intent") == goal]
         if sub:
             sp = sum(1 for r in sub if r["llm_pass"] is True)
@@ -42,7 +42,7 @@ def main():
     lines.append("")
     lines.append("| Current Action | Turns | LLM Pass | Rate |")
     lines.append("|---|---|---|---|")
-    for act in ["SEARCH", "CLARIFY", "COMPOSE", "EDIT", "IDLE"]:
+    for act in ["SEARCH", "CLARIFY", "GENERATE", "EDIT", "IDLE"]:
         sub = [r for r in results if r.get("current_action") == act or r.get("phase") == act]
         if sub:
             sp = sum(1 for r in sub if r["llm_pass"] is True)

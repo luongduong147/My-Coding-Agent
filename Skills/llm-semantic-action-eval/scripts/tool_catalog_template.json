@@ -1,18 +1,23 @@
 {
   "project": "My Project",
   "tools": {
-    "tool_name": "What this tool does, when to use it, what input it expects. Keep each description 1-2 sentences.",
-    "another_tool": "Description..."
+    "search_knowledge": "Search internal knowledge base — 1st step. Input: query string. Returns list of matching items.",
+    "search_details": "Search detailed summaries — 2nd step. Input: query + context. Can be called in parallel with different queries.",
+    "generate_document": "Generate a complete document from a brief. Input: task/instruction string. Only use after gathering enough context.",
+    "ask_user": "Ask the user for clarification — INTERRUPTS the flow. Input: question + options. Only use when genuinely needed.",
+    "edit_content": "Edit previously generated content. Input: section identifier + edit instructions. Only use when content already exists.",
+    "search_memory": "Retrieve data from long-term memory. Input: query string.",
+    "web_search": "Search the web. Input: query. Only use when internal sources are insufficient."
   },
   "goal_keywords": {
-    "COMPOSE": ["soạn", "viết", "tạo", "generate", "create"],
-    "EDIT": ["sửa", "edit", "điều chỉnh"],
-    "QUERY": ["tra cứu", "tìm", "search", "hỏi"],
-    "CONFIRM": ["✓", "ok", "chốt", "đồng ý", "[select]"]
+    "GENERATE": ["viết", "soạn", "tạo", "sinh", "generate", "create", "draft", "write"],
+    "EDIT": ["sửa", "edit", "điều chỉnh", "cập nhật", "modify", "update"],
+    "QUERY": ["tra cứu", "tìm", "search", "hỏi", "có gì", "liệt kê", "cho biết", "find", "look up"],
+    "CONFIRM": ["✓", "ok", "chốt", "đồng ý", "xác nhận", "[select]", "tiếp tục", "confirm"]
   },
   "action_tool_map": {
-    "compose": ["compose", "generate"],
-    "edit": ["edit", "update", "delete"],
-    "clarify": ["ask_user", "ask", "clarify"]
+    "generate": ["generate", "compose", "create", "draft", "write"],
+    "edit": ["edit", "update", "modify", "delete"],
+    "clarify": ["ask_user", "ask", "clarify", "confirm", "question"]
   }
 }
