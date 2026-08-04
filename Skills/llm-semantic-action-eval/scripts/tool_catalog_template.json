@@ -1,0 +1,18 @@
+{
+  "project": "My Project",
+  "tools": {
+    "tool_name": "What this tool does, when to use it, what input it expects. Keep each description 1-2 sentences.",
+    "another_tool": "Description..."
+  },
+  "goal_keywords": {
+    "COMPOSE": ["soạn", "viết", "tạo", "generate", "create"],
+    "EDIT": ["sửa", "edit", "điều chỉnh"],
+    "QUERY": ["tra cứu", "tìm", "search", "hỏi"],
+    "CONFIRM": ["✓", "ok", "chốt", "đồng ý", "[select]"]
+  },
+  "action_tool_map": {
+    "compose": ["compose", "generate"],
+    "edit": ["edit", "update", "delete"],
+    "clarify": ["ask_user", "ask", "clarify"]
+  }
+}
